@@ -1,13 +1,12 @@
 import io
+import subprocess
 from flask import Flask, request, send_file
-from rhvoice_wrapper import TTS
 
 app = Flask(__name__)
-tts_engine = TTS(threads=1)
 
 @app.route("/", methods=["GET"])
 def home():
-    return "Koko RHVoice Armenian TTS is Running!", 200
+    return "Koko RHVoice Armenian Server is Running!", 200
 
 @app.route("/tts", methods=["GET", "POST"])
 def tts():
@@ -19,8 +18,12 @@ def tts():
         return "No text", 400
 
     try:
-        wav_data = tts_engine.get(text=text, format_="wav", voice="anna", sets={"rate": 1.05, "pitch": 1.15})
-        return send_file(io.BytesIO(wav_data), mimetype="audio/wav")
+        # "anna" կամ "tatev" հայերեն կանացի ձայն՝ մի փոքր բարձր ու ուրախ տոնով (pitch 1.15)
+        cmd = ["RHVoice-test", "-p", "anna", "-r", "1.05", "-t", "1.15", "-o", "/dev/stdout"]
+        proc = subprocess.run(cmd, input=text.encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
+        if proc.returncode == 0 and len(proc.stdout) > 100:
+            return send_file(io.BytesIO(proc.stdout), mimetype="audio/wav")
+        return f"RHVoice error: {proc.stderr.decode('utf-8', errors='ignore')}", 500
     except Exception as e:
         return f"Error: {type(e).__name__} - {str(e)}", 500
 
