@@ -5,7 +5,7 @@ from flask import Flask, request, send_file
 app = Flask(__name__)
 
 def get_bing_token():
-    url = "".join(["ht", "tps://", "https://microsoft.com"])
+    url = "https://" + "https://microsoft.com" + "/translate/auth"
     req = urllib.request.Request(url, headers={
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0"
     })
@@ -14,7 +14,7 @@ def get_bing_token():
 
 def generate_anahit_mp3(text):
     token = get_bing_token()
-    tts_url = "".join(["ht", "tps://", "https://microsofttranslator.com"])
+        tts_url = "https://" + "api-edge.cognitive." + "microsofttranslator.com" + "/cognitiveservices/v1"
     
     safe_text = (text.replace("&", "&amp;")
                      .replace("<", "&lt;")
