@@ -48,7 +48,7 @@ def tts():
         p2 = subprocess.run(
             [
                 "ffmpeg", "-f", "s16le", "-ar", "22050", "-ac", "1", "-i", "pipe:0",
-                "-af", "asetrate=22050*1.24,aresample=44100,atempo=0.84,lowpass=f=6500",
+                "-af", "asetrate=22050*1.28,aresample=44100,atempo=0.81,equalizer=f=300:t=q:w=1.5:g=-6,equalizer=f=2800:t=q:w=2:g=4,lowpass=f=7500",
                 "-b:a", "128k", "-f", "mp3", "pipe:1"
             ],
             input=p1.stdout,
