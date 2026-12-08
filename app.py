@@ -29,7 +29,7 @@ def generate_google_hy_mp3(text):
             "ie": "UTF-8",
             "q": part,
             "tl": "hy",
-            "client": "tw-ob"
+               "client": "gtx"
         })
         full_url = f"{host}{path}?{params}"
         req = urllib.request.Request(full_url, headers={
