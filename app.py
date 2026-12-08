@@ -5,8 +5,7 @@ from flask import Flask, request, send_file
 app = Flask(__name__)
 
 def get_bing_token():
-    # Կառուցում ենք հասցեն առանց կրկնության
-    url = "https://" + "https://microsoft.com"
+    url = "".join(["ht", "tps://", "https://microsoft.com"])
     req = urllib.request.Request(url, headers={
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0"
     })
@@ -15,7 +14,7 @@ def get_bing_token():
 
 def generate_anahit_mp3(text):
     token = get_bing_token()
-    tts_url = "https://" + "https://microsofttranslator.com"
+    tts_url = "".join(["ht", "tps://", "https://microsofttranslator.com"])
     
     safe_text = (text.replace("&", "&amp;")
                      .replace("<", "&lt;")
@@ -59,7 +58,7 @@ def tts():
             return send_file(audio_fp, mimetype="audio/mpeg")
         return "Empty audio", 500
     except Exception as e:
-        return f"Error: {str(e)}", 500
+        return f"Error: {repr(e)}", 500
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=10000)
