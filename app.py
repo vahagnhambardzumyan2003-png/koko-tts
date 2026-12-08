@@ -1,8 +1,21 @@
 import io
+import os
 import subprocess
 from flask import Flask, request, send_file
 
 app = Flask(__name__)
+
+MODEL_PATH = "/app/voice.onnx"
+
+def ensure_model():
+    # Եթե մոդելը դատարկ է կամ 1MB-ից փոքր է (այսինքն՝ 404 HTML է քաշվել), քաշում ենք պաշտոնական Piper-ից
+    if not os.path.exists(MODEL_PATH) or os.path.getsize(MODEL_PATH) < 1000000:
+        subprocess.run(["python3", "-m", "piper.download_voices", "hy_AM-gor-medium"], cwd="/app")
+        for f in os.listdir("/app"):
+            if f.endswith(".onnx") and f != "voice.onnx":
+                os.replace(f"/app/{f}", MODEL_PATH)
+            elif f.endswith(".onnx.json") and f != "voice.onnx.json":
+                os.replace(f"/app/{f}", f"{MODEL_PATH}.json")
 
 @app.route("/", methods=["GET"])
 def home():
@@ -18,32 +31,34 @@ def tts():
         return "No text", 400
 
     try:
-        # 1. Piper նեյրոնային մարդկային հայերեն ձայն
-        p1 = subprocess.Popen(
-            ["piper", "--model", "/app/voice.onnx", "--output_raw"],
-            stdin=subprocess.PIPE,
+        ensure_model()
+
+        # 1. Նախ ստանում ենք մաքուր ձայնը Piper-ից
+        p1 = subprocess.run(
+            ["piper", "--model", MODEL_PATH, "--output_raw"],
+            input=text.encode("utf-8"),
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE
+            stderr=subprocess.PIPE,
+            timeout=25
         )
+        if p1.returncode != 0 or len(p1.stdout) < 200:
+            return f"Piper error: {p1.stderr.decode('utf-8', errors='ignore')}", 500
+
         # 2. Բարձրացնում ենք տոնը (նուրբ կանացի ձայն) և դարձնում 44100Hz MP3
-        p2 = subprocess.Popen(
+        p2 = subprocess.run(
             [
                 "ffmpeg", "-f", "s16le", "-ar", "22050", "-ac", "1", "-i", "pipe:0",
                 "-af", "asetrate=22050*1.24,aresample=44100,atempo=0.84,lowpass=f=6500",
                 "-b:a", "128k", "-f", "mp3", "pipe:1"
             ],
-            stdin=p1.stdout,
+            input=p1.stdout,
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE
+            stderr=subprocess.PIPE,
+            timeout=20
         )
-        p1.stdin.write(text.encode("utf-8"))
-        p1.stdin.close()
-        p1.stdout.close()
-
-        mp3_bytes, err2 = p2.communicate(timeout=20)
-        if p2.returncode == 0 and len(mp3_bytes) > 200:
-            return send_file(io.BytesIO(mp3_bytes), mimetype="audio/mpeg")
-        return f"TTS error: {err2.decode('utf-8', errors='ignore')}", 500
+        if p2.returncode == 0 and len(p2.stdout) > 200:
+            return send_file(io.BytesIO(p2.stdout), mimetype="audio/mpeg")
+        return f"FFmpeg error: {p2.stderr.decode('utf-8', errors='ignore')}", 500
     except Exception as e:
         return f"Error: {type(e).__name__} - {str(e)}", 500
 
