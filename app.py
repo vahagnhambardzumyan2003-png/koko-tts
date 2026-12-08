@@ -1,4 +1,6 @@
 import io
+import os
+import urllib.request
 import numpy as np
 import soundfile as sf
 import sherpa_onnx
@@ -6,20 +8,34 @@ from flask import Flask, request, send_file
 
 app = Flask(__name__)
 
-MODEL_DIR = "vits-mms-hye"
+MODEL_FILE = "/tmp/model.onnx"
+TOKENS_FILE = "/tmp/tokens.txt"
+tts_engine = None
 
-tts_config = sherpa_onnx.OfflineTtsConfig(
-    model=sherpa_onnx.OfflineTtsModelConfig(
-        vits=sherpa_onnx.OfflineTtsVitsModelConfig(
-            model=f"{MODEL_DIR}/model.onnx",
-            tokens=f"{MODEL_DIR}/tokens.txt",
+def init_tts():
+    global tts_engine
+    if tts_engine is not None:
+        return tts_engine
+
+    base = "https://huggingface.co"
+    if not os.path.exists(MODEL_FILE):
+        urllib.request.urlretrieve(f"{base}/model.onnx", MODEL_FILE)
+    if not os.path.exists(TOKENS_FILE):
+        urllib.request.urlretrieve(f"{base}/tokens.txt", TOKENS_FILE)
+
+    tts_config = sherpa_onnx.OfflineTtsConfig(
+        model=sherpa_onnx.OfflineTtsModelConfig(
+            vits=sherpa_onnx.OfflineTtsVitsModelConfig(
+                model=MODEL_FILE,
+                tokens=TOKENS_FILE,
+            ),
+            provider="cpu",
+            num_threads=2,
         ),
-        provider="cpu",
-        num_threads=2,
-    ),
-    max_num_sentences=1,
-)
-tts_engine = sherpa_onnx.OfflineTts(tts_config)
+        max_num_sentences=1,
+    )
+    tts_engine = sherpa_onnx.OfflineTts(tts_config)
+    return tts_engine
 
 @app.route("/", methods=["GET"])
 def home():
@@ -35,7 +51,8 @@ def tts():
         return "No text", 400
 
     try:
-        audio = tts_engine.generate(text, sid=0, speed=1.08)
+        engine = init_tts()
+        audio = engine.generate(text, sid=0, speed=1.08)
         samples = np.array(audio.samples, dtype=np.float32)
 
         wav_fp = io.BytesIO()
