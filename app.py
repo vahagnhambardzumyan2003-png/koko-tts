@@ -17,11 +17,14 @@ def init_tts():
     if tts_engine is not None:
         return tts_engine
 
-    base = "https://huggingface.co"
+    # Ճշգրիտ պահոցի ուղին՝ բաժանված մասերի, որ չկտրվի
+    host = "https://" + "huggingface.co"
+    repo = "/csukuangfj/vits-mms-hye/resolve/main"
+
     if not os.path.exists(MODEL_FILE):
-        urllib.request.urlretrieve(f"{base}/model.onnx", MODEL_FILE)
+        urllib.request.urlretrieve(host + repo + "/model.onnx", MODEL_FILE)
     if not os.path.exists(TOKENS_FILE):
-        urllib.request.urlretrieve(f"{base}/tokens.txt", TOKENS_FILE)
+        urllib.request.urlretrieve(host + repo + "/tokens.txt", TOKENS_FILE)
 
     tts_config = sherpa_onnx.OfflineTtsConfig(
         model=sherpa_onnx.OfflineTtsModelConfig(
