@@ -6,7 +6,7 @@ app = Flask(__name__)
 
 @app.route("/", methods=["GET"])
 def home():
-    return "Koko Armenian TTS Server is Running!", 200
+    return "Koko Anna Armenian MP3 TTS is Running!", 200
 
 @app.route("/tts", methods=["GET", "POST"])
 def tts():
@@ -17,23 +17,29 @@ def tts():
     if not text:
         return "No text", 400
 
-    # 1. Նախ փորձում ենք RHVoice (anna կամ tatev)
-    for voice in ["anna", "tatev"]:
-        try:
-            cmd = ["RHVoice-test", "-p", voice, "-r", "1.05", "-t", "1.15", "-o", "/dev/stdout"]
-            proc = subprocess.run(cmd, input=text.encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
-            if proc.returncode == 0 and len(proc.stdout) > 200:
-                return send_file(io.BytesIO(proc.stdout), mimetype="audio/wav")
-        except Exception:
-            pass
-
-    # 2. Եթե RHVoice ձայն չկա, միանգամից անցնում է espeak-ng հայերենին (կանացի տոնով՝ hy+f3)
     try:
-        cmd = ["espeak-ng", "-v", "hy+f3", "-s", "155", "-p", "65", "--stdout", text]
-        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
-        if proc.returncode == 0 and len(proc.stdout) > 200:
-            return send_file(io.BytesIO(proc.stdout), mimetype="audio/wav")
-        return f"TTS Error: {proc.stderr.decode('utf-8', errors='ignore')}", 500
+        # 1. RHVoice հայերեն կանացի ձայն (anna կամ tatev)
+        p1 = subprocess.Popen(
+            ["RHVoice-test", "-p", "anna", "-r", "1.05", "-t", "1.12", "-o", "/dev/stdout"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE
+        )
+        # 2. Վերածում ենք ճիշտ ElevenLabs-ի ֆորմատի (44100Hz, 128kbps MP3)՝ առանց խզման
+        p2 = subprocess.Popen(
+            ["ffmpeg", "-i", "pipe:0", "-ar", "44100", "-ac", "1", "-b:a", "128k", "-f", "mp3", "pipe:1"],
+            stdin=p1.stdout,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE
+        )
+        p1.stdin.write(text.encode("utf-8"))
+        p1.stdin.close()
+        p1.stdout.close()
+
+        mp3_bytes, err2 = p2.communicate(timeout=15)
+        if p2.returncode == 0 and len(mp3_bytes) > 200:
+            return send_file(io.BytesIO(mp3_bytes), mimetype="audio/mpeg")
+        return f"TTS error: {err2.decode('utf-8', errors='ignore')}", 500
     except Exception as e:
         return f"Error: {type(e).__name__} - {str(e)}", 500
 
