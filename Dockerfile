@@ -1,5 +1,7 @@
 FROM python:3.11-alpine
-RUN apk add --no-cache rhvoice rhvoice-voice-armenian ffmpeg
+RUN R="dl-cdn.alpinelinux.org/alpine/edge/testing" && \
+    apk add --no-cache ffmpeg && \
+    apk add --no-cache --repository="http://$R" rhvoice rhvoice-voice-anna rhvoice-voice-tatev
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
