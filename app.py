@@ -63,7 +63,8 @@ def tts():
         wav_fp.seek(0)
         return send_file(wav_fp, mimetype="audio/wav")
     except Exception as e:
-        return f"Error: {repr(e)}", 500
+        return f"Error: {type(e).__name__} - {str(e)}", 500
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=10000)
