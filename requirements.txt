@@ -1,2 +1,1 @@
 flask
-rhvoice-wrapper[rhvoice]
