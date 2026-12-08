@@ -1,7 +1,5 @@
-FROM python:3.11-alpine
-RUN R="dl-cdn.alpinelinux.org/alpine/edge/testing" && \
-    apk add --no-cache ffmpeg && \
-    apk add --no-cache --repository="http://$R" rhvoice rhvoice-voice-anna rhvoice-voice-tatev
+FROM python:3.11-slim
+RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng ffmpeg && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
