@@ -1,14 +1,15 @@
 import asyncio
 import io
+import traceback
 from flask import Flask, request, send_file
 import edge_tts
+from gtts import gTTS
 
 app = Flask(__name__)
 
-# Մաքուր հայերեն կանացի ձայն՝ մի փոքր բարձր և աշխույժ տոնով (Կոկոյի ոճով)
 VOICE = "hy-AM-AnahitNeural"
 
-async def generate_mp3(text):
+async def generate_edge_mp3(text):
     communicate = edge_tts.Communicate(text, VOICE, rate="+8%", pitch="+12Hz")
     mp3_fp = io.BytesIO()
     async for chunk in communicate.stream():
@@ -25,11 +26,31 @@ def home():
 def tts():
     text = request.args.get("text", "")
     if not text and request.is_json:
-        text = request.json.get("text", "")
+        data = request.get_json(silent=True) or {}
+        text = data.get("text", "")
     if not text:
         return "No text", 400
-    mp3_data = asyncio.run(generate_mp3(text))
-    return send_file(mp3_data, mimetype="audio/mpeg")
+
+    # 1. Նախ փորձում ենք բարձրորակ Edge TTS (AnahitNeural)
+    try:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        mp3_data = loop.run_until_complete(generate_edge_mp3(text))
+        loop.close()
+        if mp3_data.getbuffer().nbytes > 500:
+            return send_file(mp3_data, mimetype="audio/mpeg")
+    except Exception as e:
+        print("EdgeTTS error:", traceback.format_exc())
+
+    # 2. Եթե Microsoft-ը ժամանակավոր սխալ տա, միանգամից անցնում է gTTS-ի
+    try:
+        fallback_fp = io.BytesIO()
+        tts_fallback = gTTS(text=text, lang="hy")
+        tts_fallback.write_to_fp(fallback_fp)
+        fallback_fp.seek(0)
+        return send_file(fallback_fp, mimetype="audio/mpeg")
+    except Exception as e2:
+        return str(e2), 500
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=10000)
